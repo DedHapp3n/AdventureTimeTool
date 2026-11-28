@@ -70,7 +70,7 @@
       "button-padding": "5px 16px", "font-family": "Segoe UI, sans-serif",
       "field-height": "36px", "section-gap": "8px", "attack-list-height": "168px",
       "header-gap": "4px", "info-label-width": "70px", "dice-label-size": "21px",
-      "close-inset-x": "16px", "close-inset-y": "12px", "close-size": "26px"
+      "header-offset-y": "-12px", "close-inset-x": "-8px", "close-inset-y": "0px", "close-size": "26px"
     }
   }
 }

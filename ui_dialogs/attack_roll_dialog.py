@@ -67,7 +67,7 @@ def _pixmap_data_url(pixmap):
 class _DamageBridge(QObject):
     message = Signal(str)
 
-    def __init__(self, dialog, window, row, config, save_callback, editor_callback=None):
+    def __init__(self, dialog, window, row, config, save_callback, editor_callback=None, editor=False):
         super().__init__(dialog)
         self.dialog, self.window, self.config = dialog, window, config
         self.row = deepcopy(row)
@@ -75,6 +75,7 @@ class _DamageBridge(QObject):
         self.components = damage_components_for_weapon(row, config["legacy_labels"])
         self.save_callback = save_callback
         self.editor_callback = editor_callback
+        self.editor = editor
         self.cache = window.loader.cell_cache
         self.character_path = window.loader.active_cache_path
         self.element = next((c["name"] for c in self.components if c.get("legacy_slot") == "elemental"), "")
@@ -85,7 +86,7 @@ class _DamageBridge(QObject):
     @Slot()
     def ready(self):
         self.send(kind="init", weapon=self.weapon, components=self.components,
-                  editor=self.save_callback is not None, element=self.element,
+                  editor=self.editor, can_save=self.save_callback is not None, element=self.element,
                   dice=self.config["dice"], flavor=self.config["default_flavor"],
                   can_edit=self.editor_callback is not None,
                   delete_interval_ms=QApplication.doubleClickInterval())
@@ -96,7 +97,7 @@ class _DamageBridge(QObject):
 
     @Slot(int)
     def fitEditor(self, content_height):
-        if self.save_callback is None:
+        if not self.editor:
             return
         ui = self.config["web_ui"]
         sizing = ui["editor"]
@@ -116,12 +117,12 @@ class _DamageBridge(QObject):
         try:
             request = json.loads(raw)
             action = request.get("action")
-            if action == "close":
-                self.dialog.reject()
+            if action == "discard":
+                self.dialog.finish_discard()
                 return
             if action == "edit":
                 if self.editor_callback is not None:
-                    self.editor_callback(self.dialog)
+                    self.editor_callback(self.dialog, deepcopy(request.get("components", self.components)))
                 return
             components = validate_damage_components(request.get("components"))
             bonus = request.get("bonus", 0)
@@ -133,7 +134,10 @@ class _DamageBridge(QObject):
                 if self.cache is not self.window.loader.cell_cache or self.character_path != self.window.loader.active_cache_path:
                     raise ValueError("Der aktive Charakter wurde gewechselt. Editor erneut oeffnen.")
                 self.save_callback(deepcopy(components))
-                self.dialog.accept()
+                self.components = deepcopy(components)
+                self.send(kind="saved", components=self.components)
+                if self.editor:
+                    self.dialog.accept()
                 return
             normal = build_attack_roll_command(self.weapon, {
                 "components": components, "manual_bonus": bonus,
@@ -147,13 +151,25 @@ class _DamageBridge(QObject):
                     opener = getattr(self.window, "open_roll20_browser_section", None)
                     if callable(opener):
                         opener()
-                    self.dialog.accept()
+                    if not request.get("dirty"):
+                        self.dialog.accept()
             self.send(kind="preview", normal=normal, emote=emote, element=element, revision=request.get("revision"))
         except Exception as exc:
             self.send(kind="error", text=str(exc), revision=request.get("revision") if 'request' in locals() else None)
 
 
 class _DamageWebDialog(QDialog):
+    def reject(self):
+        # Route Escape and native close through the same draft guard as the X.
+        self.web.page().runJavaScript("requestClose()")
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.reject()
+
+    def finish_discard(self):
+        super().reject()
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "web"):
@@ -165,12 +181,12 @@ class _DamageWebDialog(QDialog):
                   max(area.top(), min(self.y(), area.bottom() - self.height() + 1)))
 
 
-def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback=None, parent_dialog=None):
+def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback=None, parent_dialog=None, editor=False):
     config = _load_attack_roll_config(window)
     ui = config["web_ui"]
     dialog = _DamageWebDialog(parent_dialog or window)
     dialog.setObjectName("attackDamageDialog")
-    dialog.setWindowTitle("Schadenskomponenten bearbeiten" if save_callback else "Attacke")
+    dialog.setWindowTitle("Schadenskomponenten bearbeiten" if editor else "Attacke")
     install_frameless_dialog_chrome(dialog)
     dialog.setAttribute(Qt.WA_TranslucentBackground, True)
     dialog.setAutoFillBackground(False)
@@ -181,7 +197,7 @@ def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback
     )
     screen = window.screen().availableGeometry()
     margin = ui["screen_margin"]
-    sizing = ui["editor"] if save_callback else ui
+    sizing = ui["editor"] if editor else ui
     dialog.resize(min(sizing["width"], screen.width() - margin * 2),
                   min(sizing.get("min_height", ui["height"]), screen.height() - margin * 2))
     if parent_dialog:
@@ -193,7 +209,7 @@ def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback
     dialog.web.setContentsMargins(0, 0, 0, 0)
     dialog.web.setGeometry(dialog.rect())
     dialog.web.page().setBackgroundColor(QColor(Qt.transparent))
-    dialog.bridge = _DamageBridge(dialog, window, weapon_data, config, save_callback, editor_callback)
+    dialog.bridge = _DamageBridge(dialog, window, weapon_data, config, save_callback, editor_callback, editor)
     dialog.channel = QWebChannel(dialog.web.page())
     dialog.channel.registerObject("attack", dialog.bridge)
     dialog.web.page().setWebChannel(dialog.channel)
@@ -221,9 +237,9 @@ def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback
     return dialog
 
 
-def open_attack_roll_dialog(window, weapon_data, editor_callback=None):
-    return _open_damage_dialog(window, weapon_data, editor_callback=editor_callback)
+def open_attack_roll_dialog(window, weapon_data, editor_callback=None, save_callback=None):
+    return _open_damage_dialog(window, weapon_data, save_callback=save_callback, editor_callback=editor_callback)
 
 
 def open_damage_editor_dialog(window, weapon_data, save_callback, parent_dialog=None):
-    return _open_damage_dialog(window, weapon_data, save_callback, parent_dialog=parent_dialog)
+    return _open_damage_dialog(window, weapon_data, save_callback, parent_dialog=parent_dialog, editor=True)

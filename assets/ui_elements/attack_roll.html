@@ -7,10 +7,10 @@
 :root{/*CONFIG_STYLE*/}
 *{box-sizing:border-box}
 body{margin:0;height:100vh;overflow:hidden;color:var(--text);background:transparent var(--asset-background) center/100% 100% no-repeat;font:var(--font-size) var(--font-family);padding:var(--padding);display:flex;flex-direction:column;gap:var(--section-gap)}
-header{min-height:var(--header-height);flex-shrink:0;display:flex;flex-direction:column;gap:var(--header-gap);align-items:center;justify-content:center;position:relative;cursor:move;padding:0 calc(var(--icon-size) + var(--gap))}
+header{min-height:var(--header-height);flex-shrink:0;display:flex;flex-direction:column;gap:var(--header-gap);align-items:center;justify-content:center;position:relative;cursor:move;padding:0 calc(var(--icon-size) + var(--gap));margin-top:var(--header-offset-y)}
 h1{margin:0;width:100%;color:var(--gold);font-size:var(--title-size);text-align:center;overflow-wrap:anywhere;line-height:1.2}
 #caption{color:var(--muted);text-align:center}
-header .close{position:fixed;right:var(--close-inset-x);top:var(--close-inset-y);width:var(--close-size);height:var(--close-size);z-index:1}
+header .close{position:absolute;right:var(--close-inset-x);top:50%;transform:translateY(-50%);margin-top:var(--close-inset-y);width:var(--close-size);height:var(--close-size);z-index:1}
 #workspace{display:flex;gap:var(--gap);flex:1;min-height:0}
 #dice{width:var(--dice-size);flex-shrink:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--gap)}
 #dice button{width:var(--dice-size);max-width:100%;height:var(--dice-size);padding:0;flex-shrink:0;position:relative}
@@ -18,13 +18,13 @@ header .close{position:fixed;right:var(--close-inset-x);top:var(--close-inset-y)
 .dice-label{position:absolute;inset:0;display:grid;place-items:center;color:var(--blue);font-size:var(--dice-label-size);font-weight:bold;pointer-events:none}
 #dice button.active{background:var(--active)}
 #dice button:hover{filter:brightness(1.15)}
-main{flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--section-gap)}
+main{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--section-gap)}
 #metadata{flex-shrink:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);overflow-wrap:anywhere}
 .info-pair{display:flex;gap:var(--gap);min-width:0;align-items:baseline}
 .info-pair .label{flex-shrink:0;min-width:var(--info-label-width)}
 .info-value{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .info-wide{grid-column:1/-1}
-#components{flex:0 1 auto;min-height:var(--row-height);max-height:var(--attack-list-height);overflow:auto}
+#components{flex:1 1 var(--attack-list-height);min-height:var(--row-height);max-height:var(--attack-list-height);overflow-y:auto;overflow-x:hidden;scroll-padding:var(--row-padding)}
 .component{display:grid;grid-template-columns:var(--check-size) minmax(var(--name-width),1fr) var(--icon-size) var(--number-width) var(--icon-size) calc(var(--number-width) + var(--check-size)) auto var(--number-width) var(--icon-size);align-items:center;gap:var(--gap);padding:var(--row-padding);min-height:var(--row-height);background:var(--row-background);margin-bottom:var(--gap)}
 .component:last-child{margin-bottom:0}
 .component.active{background:var(--active)}
@@ -60,7 +60,7 @@ select option{background:var(--background-color);color:var(--text)}
 .field{display:flex;flex-direction:column;gap:var(--header-gap);min-width:0}
 footer{display:flex;justify-content:center;gap:var(--gap);flex-shrink:0;flex-wrap:wrap}
 #error{color:var(--error);max-height:var(--row-height);overflow:auto;flex-shrink:0}
-body.editor #dice,body.editor #metadata,body.editor #component-toolbar{display:none}
+body.editor #dice,body.editor #metadata,body.editor #component-toolbar,body.editor #caption{display:none}
 body.editor main{overflow:hidden}
 body.editor #components{flex:1;max-height:none}
 body.editor #add-row{justify-content:flex-start}
@@ -91,6 +91,20 @@ body.editor #add-row{justify-content:flex-start}
 const diceImages = /*DICE_IMAGES*/{};
 const $ = id => document.getElementById(id);
 let bridge, state, active = null, revision = 0;
+let savedComponents = '';
+function dirty(){return !!state && JSON.stringify(state.components)!==savedComponents}
+function updateActions(){
+  $('save').disabled=!state.editor&&!dirty();
+  $('cancel').textContent=dirty()?'Verwerfen':(state.editor?'Abbrechen':'Schließen');
+}
+function requestClose(){
+  if(!state)return;
+  if(dirty()){
+    $('error').hidden=false;$('error').textContent='Ungespeicherte Schadenskomponenten: Speichern oder Verwerfen wählen.';
+    fitEditor();return;
+  }
+  send('discard');
+}
 let pendingDelete = null, deleteTimer = null;
 function resetDeleteConfirmation(){
   if(deleteTimer!==null)clearTimeout(deleteTimer);
@@ -105,10 +119,10 @@ function send(action){
   if(!state || !bridge) return;
   const bonus = Number($('bonus').value);
   bridge.dispatch(JSON.stringify({action,components:state.components,bonus,
-    flavor:$('flavor').value,mode:state.mode,revision:++revision}));
+    flavor:$('flavor').value,mode:state.mode,dirty:dirty(),revision:++revision}));
 }
 function number(input){return input.value.trim() === '' ? null : Number(input.value)}
-function preview(){if(!state.editor)send('preview')}
+function preview(){updateActions();if(!state.editor)send('preview')}
 function node(tag,props={}){const n=document.createElement(tag);Object.assign(n,props);return n}
 function fitEditor(){
   if(!state?.editor || !bridge)return;
@@ -204,6 +218,7 @@ function receive(raw){
   const message=JSON.parse(raw);
   if(message.kind==='init'){
     state={...message,mode:'normal'};
+    savedComponents=JSON.stringify(state.components);
     document.body.classList.toggle('editor',state.editor);
     $('title').textContent=state.weapon.name||'Unbenannte Waffe';
     $('caption').hidden=!state.editor;
@@ -211,12 +226,13 @@ function receive(raw){
     $('elementValue').textContent=state.element||'-';
     $('flavor').value=state.flavor;
     $('outputs').hidden=state.editor;$('global').hidden=state.editor;$('elements').hidden=state.editor;
-    $('copy').hidden=state.editor;$('browser').hidden=state.editor;$('save').hidden=!state.editor;
+    $('copy').hidden=state.editor;$('browser').hidden=state.editor;$('save').hidden=!state.can_save;
     $('cancel').textContent=state.editor?'Abbrechen':'Schließen';
     renderRows();if(!state.editor)renderDice();preview();return;
   }
-  if(message.kind==='components'){
-    state.components=message.components;renderRows();preview();return;
+  if(message.kind==='components' || message.kind==='saved'){
+    state.components=message.components;savedComponents=JSON.stringify(state.components);
+    $('error').hidden=true;renderRows();preview();return;
   }
   if(message.revision && message.revision!==revision)return;
   $('error').hidden=message.kind!=='error';
@@ -230,12 +246,13 @@ function receive(raw){
 $('add').onclick=()=>{
   const c={id:crypto.randomUUID(),name:'',dice_count:1,dice_sides:state.dice[0].sides,bonus:0,enabled:true};
   state.components.push(c);active=c.id;renderRows();
-  $('components').lastElementChild.querySelector('.name').focus();preview();
+  const name=$('components').lastElementChild.querySelector('.name');
+  name.focus({preventScroll:true});$('components').scrollTop=$('components').scrollHeight;preview();
 };
 for(const mode of ['normal','emote'])$(mode).onclick=()=>{state.mode=mode;$('normal').checked=mode==='normal';$('emote').checked=mode==='emote'};
 $('bonus').oninput=preview;$('flavor').oninput=preview;
 $('copy').onclick=()=>send('copy');$('browser').onclick=()=>send('browser');$('save').onclick=()=>send('save');
-$('cancel').onclick=()=>send('close');document.querySelector('.close').onclick=()=>send('close');
+$('cancel').onclick=()=>send('discard');document.querySelector('.close').onclick=requestClose;
 document.querySelector('header').onpointerdown=e=>{if(bridge&&!e.target.closest('button'))bridge.drag()};
 for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
   if(pendingDelete&&!pendingDelete.button.contains(e.target))resetDeleteConfirmation();

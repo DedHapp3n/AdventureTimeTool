@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QAbstractItemView, QFrame, QPushButton, QTableWidget, QTableWidgetItem
@@ -725,23 +727,31 @@ def _equipment_weapon_row_has_data(row_data):
 
 
 def _open_equipment_attack_dialog(window, row):
-    def open_editor(attack_dialog):
+    baseline = weapon_source_snapshot(window, row)
+    record = weapon_damage_record(window, row)
+
+    def save(components):
+        nonlocal baseline, record
+        if baseline != weapon_source_snapshot(window, row) or record != weapon_damage_record(window, row):
+            raise ValueError("Die Waffe wurde inzwischen bearbeitet. Dialog erneut oeffnen.")
+        save_weapon_damage(window, row, components)
         baseline = weapon_source_snapshot(window, row)
         record = weapon_damage_record(window, row)
+        window.show_main_section("equipment")
 
-        def save(components):
-            if baseline != weapon_source_snapshot(window, row) or record != weapon_damage_record(window, row):
-                raise ValueError("Die Waffe wurde inzwischen bearbeitet. Editor erneut oeffnen.")
-            save_weapon_damage(window, row, components)
-            window.show_main_section("equipment")
+    def open_editor(attack_dialog, components):
+        def save_editor(components):
+            save(components)
             attack_dialog.bridge.replace_components(components)
 
+        draft = weapon_damage_view(window, row)
+        draft["damage_components"] = deepcopy(components)
         attack_dialog._damage_editor_dialog = open_damage_editor_dialog(
-            window, weapon_damage_view(window, row), save, parent_dialog=attack_dialog
+            window, draft, save_editor, parent_dialog=attack_dialog
         )
 
     window._attack_roll_dialog = open_attack_roll_dialog(
-        window, weapon_damage_view(window, row), editor_callback=open_editor
+        window, weapon_damage_view(window, row), editor_callback=open_editor, save_callback=save
     )
 
 
