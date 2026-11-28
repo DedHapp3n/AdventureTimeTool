@@ -1,4 +1,12 @@
 import re
+import json
+from copy import deepcopy
+from uuid import uuid4, uuid5, NAMESPACE_URL
+
+from ui_dialogs.attack_roll_logic import (
+    LEGACY_DAMAGE_FIELDS, damage_components_for_weapon,
+    legacy_damage_projection, validate_damage_components,
+)
 
 from app_logger import log_debug, log_warning
 
@@ -68,6 +76,125 @@ def _equipment_app_meta(window):
     return equipment_meta
 
 
+def weapon_damage_key(window, row):
+    if row.get("storage") == "custom":
+        return "custom:" + str(row["custom_row_index"])
+    sheet = str(window.equipment_analysis.get("sheet", "") or "Ausrüstung")
+    return sheet + ":" + str(row.get("cells", {}).get("name", row.get("row", "")))
+
+
+def weapon_damage_record(window, row):
+    meta = getattr(window.loader, "app_meta", {})
+    equipment = meta.get("custom_sections", {}).get("equipment", {})
+    return deepcopy(equipment.get("weapon_damage", {}).get(weapon_damage_key(window, row)))
+
+
+def weapon_damage_view(window, row):
+    result = deepcopy(row)
+    identity = str(window.loader.active_cache_path) + ":" + weapon_damage_key(window, row)
+    result["weapon_id"] = str(uuid5(NAMESPACE_URL, "adventure:weapon:" + identity))
+    record = weapon_damage_record(window, row)
+    if isinstance(record, dict) and isinstance(record.get("damage_components"), list):
+        result["weapon_id"] = record["id"]
+        result["damage_components"] = deepcopy(record["damage_components"])
+        result.update(legacy_damage_projection(result["damage_components"]))
+    if result.get("damage_components"):
+        result["is_data_row"] = True
+        result["is_empty_row"] = False
+    return result
+
+
+def weapon_source_snapshot(window, row):
+    if row.get("storage") == "custom":
+        rows = _normalize_custom_equipment_rows(window, "weapons")
+        index = int(row["custom_row_index"])
+        return deepcopy(rows[index]) if index < len(rows) else None
+    sheet = str(window.equipment_analysis.get("sheet", "") or "Ausrüstung")
+    cache = window.loader.cell_cache.get(sheet, {})
+    return {field: deepcopy(cache.get(cell)) for field, cell in row.get("cells", {}).items()}
+
+
+def _damage_labels(window):
+    with (window.assets_dir / "config" / "attack_roll_config.json").open(encoding="utf-8") as handle:
+        return json.load(handle).get("legacy_labels", {})
+
+
+def save_weapon_damage(window, row, components):
+    components = validate_damage_components(components)
+    equipment = _equipment_app_meta(window)
+    previous_meta = deepcopy(equipment)
+    previous_cache = deepcopy(window.loader.cell_cache)
+    records = equipment.setdefault("weapon_damage", {})
+    key = weapon_damage_key(window, row)
+    previous = records.get(key, {})
+    record = {"id": previous.get("id") or row.get("weapon_id") or str(uuid4()), "damage_components": deepcopy(components)}
+    record["legacy_source"] = previous.get("legacy_source", {field: row.get(field, "") for field in LEGACY_DAMAGE_FIELDS})
+    fields = legacy_damage_projection(components)
+    try:
+        records[key] = record
+        if row.get("storage") == "custom":
+            rows = _normalize_custom_equipment_rows(window, "weapons")
+            rows[int(row["custom_row_index"])].update(fields)
+            # Older embedded component lists are superseded by the shared record.
+            rows[int(row["custom_row_index"])].pop("damage_components", None)
+        else:
+            sheet = str(window.equipment_analysis.get("sheet", "") or "Ausrüstung")
+            for field, value in fields.items():
+                cell = row.get("cells", {}).get(field)
+                if cell:
+                    window.loader.set_cell_value(sheet, cell, value)
+        window.loader.save_active_character_json()
+    except Exception:
+        equipment.clear()
+        equipment.update(previous_meta)
+        window.loader.cell_cache = previous_cache
+        raise
+    row.update(fields)
+    row["damage_components"] = deepcopy(components)
+    row["weapon_id"] = record["id"]
+
+
+def sync_weapon_damage_cell(window, row, field, value):
+    """Legacy cells edit their linked component; custom components remain intact."""
+    if field not in LEGACY_DAMAGE_FIELDS:
+        return False
+    record = weapon_damage_record(window, row)
+    if not isinstance(record, dict):
+        return False
+    text = str(value).strip()
+    if field.endswith("_dice") and text and not re.search(r"(?i)\b\d*d\d+\b", text):
+        raise ValueError("Ungueltiger Wuerfelausdruck.")
+    if field.endswith("_bonus") and text and not re.fullmatch(r"[+-]?\d+", text):
+        raise ValueError("Bonus muss eine ganze Zahl sein.")
+    projected = legacy_damage_projection(record["damage_components"])
+    projected[field] = value
+    slot = "physical" if field.startswith("physical") else "elemental"
+    migrated = damage_components_for_weapon(projected, _damage_labels(window))
+    replacement = next((c for c in migrated if c.get("legacy_slot") == slot), None)
+    components = record["damage_components"]
+    index = next((i for i, c in enumerate(components) if c.get("legacy_slot") == slot), None)
+    if replacement:
+        if index is None:
+            replacement["id"] = str(uuid4())
+            components.append(replacement)
+        else:
+            replacement["id"] = components[index]["id"]
+            replacement["enabled"] = components[index].get("enabled", True)
+            if field != "elemental_elements":
+                replacement["name"] = components[index]["name"]
+            components[index] = replacement
+    elif index is not None:
+        components[index]["dice_count"] = 0
+        components[index]["bonus"] = 0
+    save_weapon_damage(window, row, components)
+    return True
+
+
+def clear_weapon_damage(window, row):
+    equipment = _equipment_app_meta(window)
+    equipment.get("weapon_damage", {}).pop(weapon_damage_key(window, row), None)
+
+
 def _normalize_custom_equipment_rows(window, table_type):
     equipment_meta = _equipment_app_meta(window)
     row_key = _custom_equipment_key(table_type)
@@ -79,13 +206,16 @@ def _normalize_custom_equipment_rows(window, table_type):
     for row_data in rows:
         if not isinstance(row_data, dict):
             row_data = {}
-        normalized_rows.append({field_key: str(row_data.get(field_key, "") or "") for field_key in fields})
+        normalized = deepcopy(row_data)
+        normalized.update({field_key: str(row_data.get(field_key, "") or "") for field_key in fields})
+        normalized_rows.append(normalized)
     equipment_meta[row_key] = normalized_rows
     return normalized_rows
 
 
 def _custom_equipment_row_for_ui(table_type, row_data, row_index):
-    ui_row = {field_key: str(row_data.get(field_key, "") or "") for field_key in _equipment_fields(table_type)}
+    ui_row = deepcopy(row_data)
+    ui_row.update({field_key: str(row_data.get(field_key, "") or "") for field_key in _equipment_fields(table_type)})
     ui_row.update(
         {
             "row": row_index,
@@ -102,7 +232,8 @@ def _custom_equipment_row_for_ui(table_type, row_data, row_index):
 
 def get_custom_equipment_rows(window, table_type):
     rows = _normalize_custom_equipment_rows(window, table_type)
-    return [_custom_equipment_row_for_ui(table_type, row_data, index) for index, row_data in enumerate(rows)]
+    result = [_custom_equipment_row_for_ui(table_type, row_data, index) for index, row_data in enumerate(rows)]
+    return [weapon_damage_view(window, row) for row in result] if table_type == "weapons" else result
 
 
 def ensure_custom_equipment_min_rows(window, table_type, min_rows):

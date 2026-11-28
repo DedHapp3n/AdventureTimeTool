@@ -5,10 +5,10 @@ import html
 
 from PySide6.QtCore import QDateTime, QUrl, Qt
 from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QFrame, QLabel, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QLineEdit, QWidget
 
 from app_logger import log_debug, log_warning_once
-from app_paths import data_path, load_settings, resource_path, save_settings, ui_icon_path
+from app_paths import data_path, load_settings, save_settings
 
 try:
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
@@ -42,10 +42,6 @@ DEFAULT_BROWSER_LAYOUT = {
         "inner_margin": 0,
         "background": "transparent",
         "border_color": "transparent",
-        "reload_button_size": 24,
-        "reload_button_margin": 8,
-        "reload_button_asset": "ui_elements/icons/checkmark_true.png",
-        "reload_button_text_color": "",
         "debug": {
             "enabled": False,
             "console_messages": False,
@@ -511,26 +507,6 @@ def insert_roll20_chat_command(window, command, done_callback=None):
         return False
 
 
-def open_roll20_command_center(window):
-    try:
-        from ui_dialogs.roll20_command_center_dialog import Roll20CommandCenterDialog
-    except Exception as exc:
-        log_warning_once("browser", "command-center-import", f"roll20 command center import failed: {exc}")
-        return False
-
-    dialog = getattr(window, "_roll20_command_center_dialog", None)
-    if not _is_qt_widget_alive(dialog):
-        dialog = Roll20CommandCenterDialog(
-            window,
-            insert_callback=lambda command, done: insert_roll20_chat_command(window, command, done),
-            show_browser_callback=lambda: window.show_main_section("browser") if hasattr(window, "show_main_section") else show_browser_section(window),
-        )
-        window._roll20_command_center_dialog = dialog
-    dialog.show()
-    dialog.raise_()
-    return True
-
-
 def _connect_browser_reload_shortcut(window, parent):
     existing = getattr(window, "_browser_f5_reload_shortcut", None)
     if _is_qt_widget_alive(existing):
@@ -590,66 +566,6 @@ def _path_child_count(path):
         return sum(1 for _child in path.iterdir())
     except Exception:
         return 0
-
-
-def _theme_default_text_color(window):
-    theme_style = getattr(window, "theme_style", {})
-    if isinstance(theme_style, dict):
-        default_text = theme_style.get("default_text", {})
-        if isinstance(default_text, dict):
-            color = str(default_text.get("color", "") or "").strip()
-            if color:
-                return color
-    return "#e8e0c8"
-
-
-def _browser_asset_path(window, asset_rel_path):
-    asset_name = str(asset_rel_path or "").strip().replace("\\", "/").lstrip("/")
-    if not asset_name:
-        return None
-    primary_base = getattr(window, "theme_asset_base_path", None)
-    assets_dir = getattr(window, "assets_dir", resource_path("assets"))
-    candidates = []
-    if asset_name.startswith("icons/") or asset_name.startswith("ui_elements/icons/"):
-        candidates.append(ui_icon_path(asset_name))
-    if primary_base is not None:
-        candidates.append(primary_base / asset_name)
-    candidates.extend([
-        assets_dir / "themes" / "diablo" / "ui" / asset_name,
-        assets_dir / asset_name,
-    ])
-    expanded = []
-    for path in candidates:
-        expanded.append(path)
-        if path.suffix.lower() == ".png":
-            expanded.append(path.with_suffix(".jpg"))
-            expanded.append(path.with_suffix(".jpeg"))
-    for path in expanded:
-        try:
-            if path.exists():
-                return path
-        except Exception:
-            pass
-    return None
-
-
-def _reload_button_stylesheet(window, cfg):
-    text_color = str(cfg.get("reload_button_text_color", "") or "").strip() or _theme_default_text_color(window)
-    asset = _browser_asset_path(window, cfg.get("reload_button_asset", "ui_elements/icons/checkmark_true.png"))
-    if asset is None:
-        return (
-            f"QPushButton {{ background: rgba(0, 0, 0, 150); color: {text_color}; "
-            "border: 1px solid rgba(242, 210, 139, 150); padding: 0; font-size: 12px; "
-            "font-weight: bold; }"
-        )
-    asset_url = asset.as_posix()
-    return (
-        f"QPushButton {{ border-image: url(\"{asset_url}\") 0 0 0 0 stretch stretch; "
-        f"background: transparent; color: {text_color}; border: none; padding: 0; "
-        "font-size: 12px; font-weight: bold; } "
-        "QPushButton:hover { border: 1px solid rgba(255, 255, 255, 110); } "
-        "QPushButton:pressed { padding-top: 1px; padding-left: 1px; }"
-    )
 
 
 def _write_test_profile_path(window, path):
@@ -1161,26 +1077,11 @@ def _apply_browser_geometry(window, cfg, preload=False):
     if _is_qt_widget_alive(fallback):
         fallback.setGeometry(inner_margin, web_y, web_w, min(140, web_h))
 
-    reload_button = getattr(window, "_browser_reload_button", None)
-    if _is_qt_widget_alive(reload_button):
-        button_size = _safe_int(window, cfg.get("reload_button_size", 24), 24)
-        button_margin = _safe_int(window, cfg.get("reload_button_margin", 8), 8)
-        reload_button.setGeometry(
-            max(inner_margin, inner_margin + web_w - button_size - button_margin),
-            web_y + button_margin,
-            button_size,
-            button_size,
-        )
-        if not preload:
-            reload_button.raise_()
-
-
 def _clear_dead_browser_refs(window):
     if getattr(window, "_browser_container", None) is not None and not _is_qt_widget_alive(window._browser_container):
         window._browser_container = None
         window._browser_web_view = None
         window._browser_url_edit = None
-        window._browser_reload_button = None
         window._browser_fallback_label = None
         window._browser_initialized = False
 
@@ -1234,12 +1135,6 @@ def ensure_browser_created(window, preload=False):
 
             url_edit.returnPressed.connect(load_url)
 
-            reload_button = QPushButton("R", container)
-            reload_button.setToolTip("Roll20 Command Center")
-            reload_button.setCursor(Qt.PointingHandCursor)
-            reload_button.setStyleSheet(_reload_button_stylesheet(window, cfg))
-            reload_button.clicked.connect(lambda: open_roll20_command_center(window))
-            window._browser_reload_button = reload_button
             _connect_browser_reload_shortcut(window, container)
         else:
             log_warning_once("browser", "webengine-unavailable", "QtWebEngine is unavailable; browser fallback will open URLs externally.")
@@ -1261,13 +1156,6 @@ def ensure_browser_created(window, preload=False):
                 QDesktopServices.openUrl(url)
 
             url_edit.returnPressed.connect(open_external_url)
-
-            reload_button = QPushButton("R", container)
-            reload_button.setToolTip("Roll20 Command Center")
-            reload_button.setCursor(Qt.PointingHandCursor)
-            reload_button.setStyleSheet(_reload_button_stylesheet(window, cfg))
-            reload_button.clicked.connect(lambda: open_roll20_command_center(window))
-            window._browser_reload_button = reload_button
 
         window._browser_initialized = True
 

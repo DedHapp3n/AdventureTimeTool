@@ -4752,7 +4752,6 @@ class MainWindow(QMainWindow):
         for attr in (
             "_browser_url_edit",
             "_browser_web_view",
-            "_browser_reload_button",
             "_browser_fallback_label",
             "_browser_container",
         ):
@@ -4786,7 +4785,6 @@ class MainWindow(QMainWindow):
         self._browser_container = None
         self._browser_web_view = None
         self._browser_url_edit = None
-        self._browser_reload_button = None
         self._browser_fallback_label = None
         self._browser_popup_pages = []
         self._browser_initialized = False
