@@ -43,10 +43,9 @@
   "default_flavor": "greift mit {weapon} an und verursacht {damage}. Globaler Bonus/Malus: {bonus}",
   "web_ui": {
     "width": 940,
-    "height": 730,
+    "height": 660,
     "screen_margin": 24,
-    "editor_icon": "buttons/settings_button.png",
-    "editor_icon_size": 24,
+    "editor": {"width": 800, "min_height": 240, "max_height": 520},
     "assets": {
       "background": "panels/main_Frame.png",
       "value": "frames/256x122_box.png",
@@ -63,12 +62,15 @@
       "blue": "#7fd0ff", "muted": "#c8bda5", "hover": "#fff1be",
       "active": "rgba(56,40,18,0.75)", "row-background": "rgba(0,0,0,0.4)",
       "error": "#ff9b8c", "font-size": "13px", "title-size": "22px",
-      "command-size": "17px", "padding": "22px", "gap": "8px",
+      "command-size": "17px", "padding": "24px", "gap": "6px",
       "header-height": "38px", "footer-height": "40px", "row-height": "40px",
       "icon-size": "32px", "check-size": "20px", "dice-size": "64px",
-      "number-width": "54px", "name-width": "120px", "frame-width": "5px",
+      "number-width": "50px", "name-width": "110px", "frame-width": "5px",
       "frame-slice": "24", "row-padding": "4px", "field-padding": "5px 8px",
-      "button-padding": "5px 16px", "font-family": "Segoe UI, sans-serif"
+      "button-padding": "5px 16px", "font-family": "Segoe UI, sans-serif",
+      "field-height": "36px", "section-gap": "8px", "attack-list-height": "168px",
+      "header-gap": "4px", "info-label-width": "70px", "dice-label-size": "21px",
+      "close-inset-x": "16px", "close-inset-y": "12px", "close-size": "26px"
     }
   }
 }

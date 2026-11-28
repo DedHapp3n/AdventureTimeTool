@@ -6,22 +6,27 @@
 <style>
 :root{/*CONFIG_STYLE*/}
 *{box-sizing:border-box}
-body{margin:0;height:100vh;color:var(--text);background:var(--background-color) var(--asset-background) center/100% 100% no-repeat;font:var(--font-size) var(--font-family);padding:var(--padding);display:flex;flex-direction:column;gap:var(--gap)}
-header{height:var(--header-height);flex-shrink:0;display:flex;align-items:center;justify-content:center;position:relative;cursor:move}
-h1{margin:0;color:var(--gold);font-size:var(--title-size);text-align:center;padding:0 var(--header-height);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header .close{position:absolute;right:0}
+body{margin:0;height:100vh;overflow:hidden;color:var(--text);background:transparent var(--asset-background) center/100% 100% no-repeat;font:var(--font-size) var(--font-family);padding:var(--padding);display:flex;flex-direction:column;gap:var(--section-gap)}
+header{min-height:var(--header-height);flex-shrink:0;display:flex;flex-direction:column;gap:var(--header-gap);align-items:center;justify-content:center;position:relative;cursor:move;padding:0 calc(var(--icon-size) + var(--gap))}
+h1{margin:0;width:100%;color:var(--gold);font-size:var(--title-size);text-align:center;overflow-wrap:anywhere;line-height:1.2}
+#caption{color:var(--muted);text-align:center}
+header .close{position:fixed;right:var(--close-inset-x);top:var(--close-inset-y);width:var(--close-size);height:var(--close-size);z-index:1}
 #workspace{display:flex;gap:var(--gap);flex:1;min-height:0}
-#dice{width:var(--dice-size);flex-shrink:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--gap)}
-#dice button{width:var(--dice-size);height:var(--dice-size);padding:0;flex-shrink:0}
+#dice{width:var(--dice-size);flex-shrink:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--gap)}
+#dice button{width:var(--dice-size);max-width:100%;height:var(--dice-size);padding:0;flex-shrink:0;position:relative}
 #dice img{width:100%;height:100%;object-fit:contain}
+.dice-label{position:absolute;inset:0;display:grid;place-items:center;color:var(--blue);font-size:var(--dice-label-size);font-weight:bold;pointer-events:none}
 #dice button.active{background:var(--active)}
 #dice button:hover{filter:brightness(1.15)}
-main{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--gap)}
-#weapon,#metadata{flex-shrink:0;overflow-wrap:anywhere}
-#weapon{color:var(--gold);font-size:var(--title-size)}
-#metadata{color:var(--muted);max-height:calc(var(--row-height) * 2);overflow:auto;white-space:pre-line}
-#components{flex:1;min-height:var(--row-height);overflow:auto}
-.component{min-width:max-content;display:grid;grid-template-columns:var(--check-size) minmax(var(--name-width),1fr) var(--icon-size) var(--number-width) var(--icon-size) calc(var(--number-width) + var(--check-size)) auto var(--number-width) var(--icon-size);align-items:center;gap:var(--gap);padding:var(--row-padding);min-height:var(--row-height);background:var(--row-background);margin-bottom:var(--gap)}
+main{flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--section-gap)}
+#metadata{flex-shrink:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);overflow-wrap:anywhere}
+.info-pair{display:flex;gap:var(--gap);min-width:0;align-items:baseline}
+.info-pair .label{flex-shrink:0;min-width:var(--info-label-width)}
+.info-value{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.info-wide{grid-column:1/-1}
+#components{flex:0 1 auto;min-height:var(--row-height);max-height:var(--attack-list-height);overflow:auto}
+.component{display:grid;grid-template-columns:var(--check-size) minmax(var(--name-width),1fr) var(--icon-size) var(--number-width) var(--icon-size) calc(var(--number-width) + var(--check-size)) auto var(--number-width) var(--icon-size);align-items:center;gap:var(--gap);padding:var(--row-padding);min-height:var(--row-height);background:var(--row-background);margin-bottom:var(--gap)}
+.component:last-child{margin-bottom:0}
 .component.active{background:var(--active)}
 button,input,select{font:inherit;color:var(--text);outline-offset:2px}
 button{cursor:pointer;border:0;background:transparent;color:var(--gold)}
@@ -32,39 +37,47 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 .plus{background-image:var(--asset-plus)}
 .minus{background-image:var(--asset-minus)}
 .close,.remove{background-image:var(--asset-close)}
+.remove.armed{background-image:var(--asset-checked);background-color:var(--active)}
 .check{appearance:none;width:var(--check-size);height:var(--check-size);margin:0;background:var(--asset-unchecked) center/contain no-repeat;cursor:pointer;flex-shrink:0}
 .check:checked{background-image:var(--asset-checked)}
-input:not(.check),select{background-color:transparent;border:var(--frame-width) solid transparent;border-image:var(--asset-value) var(--frame-slice) stretch;padding:var(--field-padding);height:var(--icon-size);min-width:0}
-input[type=number]{text-align:center;width:var(--number-width);appearance:textfield}
+input:not(.check),select{background-color:transparent;border:var(--frame-width) solid transparent;border-image:var(--asset-value) var(--frame-slice) fill stretch;padding:var(--field-padding);height:var(--icon-size);min-width:0;max-width:100%}
+input[type=number]{text-align:center;width:var(--number-width);appearance:textfield;padding:0 var(--row-padding)}
+.component select{padding:0 var(--row-padding)}
 input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none;margin:0}
 select{color:var(--blue);cursor:pointer}
 select option{background:var(--background-color);color:var(--text)}
-.command{width:100%;border-image-source:var(--asset-command)!important;height:var(--row-height)!important;font-size:var(--command-size);color:var(--blue)}
+.command{width:100%;border-image-source:var(--asset-command)!important;height:var(--field-height)!important;font-size:var(--command-size);color:var(--blue);padding:0 var(--gap)!important}
 .name{width:100%}
 .button{background:var(--asset-button) center/100% 100% no-repeat;padding:var(--button-padding);font-weight:bold;min-height:var(--footer-height)}
 .line{display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;flex-shrink:0}
+#component-toolbar{justify-content:space-between}
+#elements{display:flex;gap:var(--gap);min-width:0;overflow-wrap:anywhere}
 .label{color:var(--gold)}
 #modes{margin-left:auto;display:flex;gap:var(--gap)}
 #modes label{display:flex;gap:var(--gap);align-items:center;cursor:pointer;color:var(--gold)}
 #modes label:has(:checked){color:var(--blue)}
-#outputs{display:flex;flex-direction:column;gap:var(--gap);flex-shrink:0}
-.field{display:flex;flex-direction:column;gap:var(--gap)}
+#outputs{display:flex;flex-direction:column;gap:var(--section-gap);flex-shrink:0}
+.field{display:flex;flex-direction:column;gap:var(--header-gap);min-width:0}
 footer{display:flex;justify-content:center;gap:var(--gap);flex-shrink:0;flex-wrap:wrap}
 #error{color:var(--error);max-height:var(--row-height);overflow:auto;flex-shrink:0}
+body.editor #dice,body.editor #metadata,body.editor #component-toolbar{display:none}
+body.editor main{overflow:hidden}
+body.editor #components{flex:1;max-height:none}
+body.editor #add-row{justify-content:flex-start}
 [hidden]{display:none!important}
 </style>
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
-<header><h1 id="title">Attacke</h1><button class="icon close" title="Schliessen" aria-label="Schliessen"></button></header>
+<header><div id="caption" hidden>Schadenskomponenten bearbeiten</div><h1 id="title">Attacke</h1><button class="icon close" title="Schließen" aria-label="Schließen"></button></header>
 <div id="workspace">
 <aside id="dice" aria-label="Wuerfeltyp"></aside>
 <main>
-<div id="weapon" hidden></div><div id="metadata"></div>
+<div id="metadata"></div>
+<div class="line" id="component-toolbar"><div id="elements"><span class="label">Elemente</span><span id="elementValue"></span></div></div>
 <div id="components"></div>
-<div class="line"><button id="add" class="button">Schadensart hinzufügen</button></div>
+<div class="line" id="add-row"><button id="add" class="button">+ Schadensart hinzufügen</button></div>
 <div class="line" id="global"><label for="bonus" class="label">Globaler Bonus/Malus</label><input id="bonus" type="number" step="1" value="0"><div id="modes"><label><input type="checkbox" class="check" id="normal" checked>Normal</label><label><input type="checkbox" class="check" id="emote">Emote</label></div></div>
-<div class="line" id="elements"><span class="label">Elemente</span><span id="elementValue"></span></div>
 <div id="outputs">
 <label class="field"><span class="label">Roll20-Befehl</span><input id="normalOutput" class="command" readonly></label>
 <label class="field"><span class="label">Flavor Text</span><input id="flavor" class="command" title="{weapon}, {damage}, {physical}, {elemental}, {extra}, {element}, {bonus}, {component:ID}"></label>
@@ -78,6 +91,16 @@ footer{display:flex;justify-content:center;gap:var(--gap);flex-shrink:0;flex-wra
 const diceImages = /*DICE_IMAGES*/{};
 const $ = id => document.getElementById(id);
 let bridge, state, active = null, revision = 0;
+let pendingDelete = null, deleteTimer = null;
+function resetDeleteConfirmation(){
+  if(deleteTimer!==null)clearTimeout(deleteTimer);
+  if(pendingDelete){
+    pendingDelete.button.classList.remove('armed');
+    pendingDelete.button.setAttribute('aria-pressed','false');
+    pendingDelete.button.title='Doppelklick zum Entfernen';
+  }
+  pendingDelete=null;deleteTimer=null;
+}
 function send(action){
   if(!state || !bridge) return;
   const bonus = Number($('bonus').value);
@@ -87,6 +110,34 @@ function send(action){
 function number(input){return input.value.trim() === '' ? null : Number(input.value)}
 function preview(){if(!state.editor)send('preview')}
 function node(tag,props={}){const n=document.createElement(tag);Object.assign(n,props);return n}
+function fitEditor(){
+  if(!state?.editor || !bridge)return;
+  requestAnimationFrame(()=>{
+    const style=getComputedStyle(document.body), mainStyle=getComputedStyle(document.querySelector('main'));
+    const height=document.querySelector('header').getBoundingClientRect().height+
+      document.querySelector('footer').getBoundingClientRect().height+
+      Math.max($('components').scrollHeight,parseFloat(style.getPropertyValue('--row-height')))+
+      $('add-row').getBoundingClientRect().height+parseFloat(mainStyle.rowGap)+
+      parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.rowGap)*2+
+      ($('error').hidden?0:$('error').getBoundingClientRect().height+parseFloat(style.rowGap));
+    bridge.fitEditor(Math.ceil(height));
+  });
+}
+function renderMetadata(w){
+  $('metadata').replaceChildren();
+  const durability=w.durability||w.max_durability?[w.durability||'-',w.max_durability||'-'].join(' / '):'-';
+  for(const [label,value,wide] of [
+    ['Waffentyp',w.weapon_type],['PL',w.pl],['Haltbarkeit',durability],
+    ['Schnitt',w.damage_type_cut],['Stoß',w.damage_type_blunt],['Stich',w.damage_type_pierce],
+    ['Attribute / Sonderfertigkeiten',w.attributes_special,true]
+  ]){
+    if(!value && !['Waffentyp','PL','Haltbarkeit'].includes(label))continue;
+    const pair=node('div',{className:'info-pair'+(wide?' info-wide':'')});
+    pair.append(node('span',{textContent:label+':',className:'label'}),
+      node('span',{textContent:value||'-',className:'info-value'}));
+    $('metadata').append(pair);
+  }
+}
 function selectActive(id){
   active=id;
   document.querySelectorAll('.component').forEach(n=>n.classList.toggle('active',n.dataset.id===id));
@@ -94,6 +145,7 @@ function selectActive(id){
   document.querySelectorAll('#dice button').forEach(n=>n.classList.toggle('active',!!component && Number(n.dataset.sides)===component.dice_sides));
 }
 function renderRows(){
+  resetDeleteConfirmation();
   $('components').replaceChildren();
   for(const c of state.components){
     const row=node('div',{className:'component',title:c.import_error||c.source_expression||''});row.dataset.id=c.id;
@@ -101,7 +153,7 @@ function renderRows(){
     row.addEventListener('focusin',()=>selectActive(c.id));
     const enabled=node('input',{type:'checkbox',className:'check',checked:c.enabled,title:'Aktivieren'});
     enabled.onchange=()=>{c.enabled=enabled.checked;preview()};
-    const name=node('input',{className:'name',value:c.name,ariaLabel:'Schadensname'});
+    const name=node('input',{className:'name',value:c.name,placeholder:'Schadensart',ariaLabel:'Schadensname'});
     name.oninput=()=>{c.name=name.value;preview()};
     const minus=node('button',{className:'icon minus',title:'Wuerfelanzahl verringern',ariaLabel:'Wuerfelanzahl verringern'});
     const count=node('input',{type:'number',min:'0',step:'1',value:c.dice_count,ariaLabel:'Wuerfelanzahl'});
@@ -116,16 +168,34 @@ function renderRows(){
     const label=node('span',{textContent:'Bonus',className:'label'});
     const bonus=node('input',{type:'number',step:'1',value:c.bonus,ariaLabel:'Bonus/Malus'});
     bonus.oninput=()=>{c.bonus=number(bonus);delete c.import_error;preview()};
-    const remove=node('button',{className:'icon remove',title:'Komponente entfernen',ariaLabel:'Komponente entfernen'});
-    remove.onclick=()=>{state.components=state.components.filter(item=>item.id!==c.id);if(active===c.id)active=null;renderRows();preview()};
+    const remove=node('button',{className:'icon remove',title:'Doppelklick zum Entfernen',ariaLabel:'Komponente entfernen'});
+    remove.setAttribute('aria-pressed','false');
+    remove.onclick=()=>{
+      if(pendingDelete?.id===c.id)return;
+      resetDeleteConfirmation();
+      pendingDelete={id:c.id,button:remove};
+      remove.classList.add('armed');remove.setAttribute('aria-pressed','true');
+      remove.title='Erneut klicken zum Entfernen';
+      deleteTimer=setTimeout(resetDeleteConfirmation,state.delete_interval_ms);
+    };
+    // Reuse native double-click recognition, as the existing Qt tables do.
+    remove.ondblclick=()=>{
+      if(pendingDelete?.id!==c.id)return;
+      resetDeleteConfirmation();
+      state.components=state.components.filter(item=>item.id!==c.id);
+      if(active===c.id)active=null;
+      renderRows();preview();
+    };
+    remove.onpointerleave=()=>{if(pendingDelete?.id===c.id)resetDeleteConfirmation()};
     row.append(enabled,name,minus,count,plus,die,label,bonus,remove);$('components').append(row);
   }
   selectActive(active);
+  fitEditor();
 }
 function renderDice(){
   for(const entry of state.dice){
     const button=node('button',{title:entry.label,ariaLabel:entry.label});button.dataset.sides=entry.sides;
-    button.append(node('img',{src:diceImages[String(entry.sides)],alt:entry.label}));
+    button.append(node('img',{src:diceImages[String(entry.sides)],alt:''}),node('span',{className:'dice-label',textContent:entry.label}));
     button.onclick=()=>{const c=state.components.find(c=>c.id===active);if(!c)return;c.dice_sides=entry.sides;delete c.import_error;renderRows();preview()};
     $('dice').append(button);
   }
@@ -134,21 +204,23 @@ function receive(raw){
   const message=JSON.parse(raw);
   if(message.kind==='init'){
     state={...message,mode:'normal'};
-    $('title').textContent=state.editor?'Schadenskomponenten bearbeiten':state.weapon.name||'Attacke';
-    $('weapon').hidden=!state.editor;$('weapon').textContent=state.weapon.name;
-    const w=state.weapon;
-    $('metadata').textContent=[w.weapon_type,w.pl?'PL '+w.pl:'',
-      w.durability||w.max_durability?'Haltbarkeit '+w.durability+'/'+w.max_durability:'',w.attributes_special].filter(Boolean).join(' | ');
+    document.body.classList.toggle('editor',state.editor);
+    $('title').textContent=state.weapon.name||'Unbenannte Waffe';
+    $('caption').hidden=!state.editor;
+    renderMetadata(state.weapon);
     $('elementValue').textContent=state.element||'-';
     $('flavor').value=state.flavor;
     $('outputs').hidden=state.editor;$('global').hidden=state.editor;$('elements').hidden=state.editor;
     $('copy').hidden=state.editor;$('browser').hidden=state.editor;$('save').hidden=!state.editor;
     $('cancel').textContent=state.editor?'Abbrechen':'Schließen';
-    renderRows();renderDice();preview();return;
+    renderRows();if(!state.editor)renderDice();preview();return;
+  }
+  if(message.kind==='components'){
+    state.components=message.components;renderRows();preview();return;
   }
   if(message.revision && message.revision!==revision)return;
   $('error').hidden=message.kind!=='error';
-  if(message.kind==='error'){$('error').textContent=message.text;return}
+  if(message.kind==='error'){$('error').textContent=message.text;fitEditor();return}
   if(message.kind==='preview'){
     $('normalOutput').value=message.normal;$('emoteOutput').value=message.emote;
     $('elementValue').textContent=message.element||'-';
@@ -164,7 +236,13 @@ for(const mode of ['normal','emote'])$(mode).onclick=()=>{state.mode=mode;$('nor
 $('bonus').oninput=preview;$('flavor').oninput=preview;
 $('copy').onclick=()=>send('copy');$('browser').onclick=()=>send('browser');$('save').onclick=()=>send('save');
 $('cancel').onclick=()=>send('close');document.querySelector('.close').onclick=()=>send('close');
-document.querySelector('header').onpointerdown=e=>{if(!e.target.closest('button'))bridge.drag()};
+document.querySelector('header').onpointerdown=e=>{if(bridge&&!e.target.closest('button'))bridge.drag()};
+for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+  if(pendingDelete&&!pendingDelete.button.contains(e.target))resetDeleteConfirmation();
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')resetDeleteConfirmation()});
+window.addEventListener('blur',resetDeleteConfirmation);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetDeleteConfirmation()});
 new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.attack;bridge.message.connect(receive);bridge.ready()});
 </script>
 </body></html>

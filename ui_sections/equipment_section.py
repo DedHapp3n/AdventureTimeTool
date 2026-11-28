@@ -1,10 +1,10 @@
-from PySide6.QtCore import QEvent, QObject, QSize, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QAbstractItemView, QFrame, QPushButton, QTableWidget, QTableWidgetItem
 
 from app_logger import log_debug, log_error, log_warning
 from app_paths import ui_icon_path
-from ui_dialogs.attack_roll_dialog import open_attack_roll_dialog, open_damage_editor_dialog, _load_attack_roll_config
+from ui_dialogs.attack_roll_dialog import open_attack_roll_dialog, open_damage_editor_dialog
 from ui_sections.equipment_analysis import (
     analyze_equipment_sheet,
     clear_custom_equipment_row,
@@ -724,44 +724,25 @@ def _equipment_weapon_row_has_data(row_data):
     return bool(row_data.get("damage_components")) or any(str(row_data.get(field_key, "") or "").strip() for field_key in _equipment_weapon_data_fields())
 
 
-class _WeaponDamageAccess(QObject):
-    """Use the existing name-cell icon as an explicit editor target."""
-    def __init__(self, window, table, rows, column, icon_size):
-        super().__init__(table)
-        self.window, self.table, self.rows = window, table, rows
-        self.column, self.icon_size, self.pressed = column, icon_size, None
+def _open_equipment_attack_dialog(window, row):
+    def open_editor(attack_dialog):
+        baseline = weapon_source_snapshot(window, row)
+        record = weapon_damage_record(window, row)
 
-    def eventFilter(self, obj, event):
-        if event.type() not in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick):
-            return False
-        if event.button() != Qt.LeftButton:
-            return False
-        point = event.position().toPoint()
-        index = self.table.indexAt(point)
-        hit = index.isValid() and index.column() == self.column
-        if hit:
-            rect = self.table.visualRect(index)
-            hit = rect.left() + 4 <= point.x() <= rect.left() + 4 + self.icon_size
-        if event.type() == QEvent.MouseButtonPress:
-            self.pressed = index.row() if hit else None
-            return hit
-        if event.type() == QEvent.MouseButtonDblClick:
-            return hit
-        pressed, self.pressed = self.pressed, None
-        if hit and pressed == index.row():
-            row = self.rows[index.row()]
-            baseline = weapon_source_snapshot(self.window, row)
-            record = weapon_damage_record(self.window, row)
+        def save(components):
+            if baseline != weapon_source_snapshot(window, row) or record != weapon_damage_record(window, row):
+                raise ValueError("Die Waffe wurde inzwischen bearbeitet. Editor erneut oeffnen.")
+            save_weapon_damage(window, row, components)
+            window.show_main_section("equipment")
+            attack_dialog.bridge.replace_components(components)
 
-            def save(components):
-                if baseline != weapon_source_snapshot(self.window, row) or record != weapon_damage_record(self.window, row):
-                    raise ValueError("Die Waffe wurde inzwischen bearbeitet. Editor erneut oeffnen.")
-                save_weapon_damage(self.window, row, components)
-                self.window.show_main_section("equipment")
+        attack_dialog._damage_editor_dialog = open_damage_editor_dialog(
+            window, weapon_damage_view(window, row), save, parent_dialog=attack_dialog
+        )
 
-            self.window._damage_editor_dialog = open_damage_editor_dialog(self.window, weapon_damage_view(self.window, row), save)
-            return True
-        return pressed is not None
+    window._attack_roll_dialog = open_attack_roll_dialog(
+        window, weapon_damage_view(window, row), editor_callback=open_editor
+    )
 
 
 def open_equipment_attack_from_button(window):
@@ -782,7 +763,7 @@ def open_equipment_attack_from_button(window):
     if isinstance(rows, list):
         for row_data in rows:
             if _equipment_weapon_row_has_data(row_data):
-                window._attack_roll_dialog = open_attack_roll_dialog(window, weapon_damage_view(window, row_data))
+                _open_equipment_attack_dialog(window, row_data)
                 return
 
 
@@ -796,7 +777,7 @@ def open_equipment_weapon_attack_dialog(window, binding, row_index):
         return False
     if not _equipment_weapon_row_has_data(row_data):
         return False
-    window._attack_roll_dialog = open_attack_roll_dialog(window, weapon_damage_view(window, row_data))
+    _open_equipment_attack_dialog(window, row_data)
     return True
 
 
@@ -1597,22 +1578,6 @@ def render_equipment_weapons_table(window, parent, weapons_cfg, weapon_rows, row
         "delete_column": 0 if delete_enabled else -1,
         "row_delete": row_delete_cfg if isinstance(row_delete_cfg, dict) else {},
     }
-    damage_ui = _load_attack_roll_config(window)["web_ui"]
-    damage_icon = _optional_equipment_ui_pixmap(window, damage_ui["editor_icon"])
-    icon_size = int(damage_ui["editor_icon_size"])
-    table.setIconSize(QSize(icon_size, icon_size))
-    name_column = field_to_col_index["name"]
-    table.blockSignals(True)
-    for index, row in enumerate(weapon_rows):
-        item = table.item(index, name_column)
-        if damage_icon is not None:
-            item.setData(Qt.DecorationRole, damage_icon.scaled(icon_size, icon_size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        components = weapon_damage_view(window, row).get("damage_components", [])
-        summary = ", ".join(f"{c.get('dice_count', 0)}d{c.get('dice_sides', 6)} {c.get('name', '')}" for c in components)
-        item.setToolTip("Schadenskomponenten bearbeiten: Symbol anklicken\n" + summary)
-    table.blockSignals(False)
-    table._damage_access = _WeaponDamageAccess(window, table, weapon_rows, name_column, icon_size)
-    table.viewport().installEventFilter(table._damage_access)
     update_equipment_delete_column(window, table)
     table.itemSelectionChanged.connect(
         lambda widget=table: update_equipment_delete_column(window, widget)
