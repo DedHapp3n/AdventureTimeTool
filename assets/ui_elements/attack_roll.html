@@ -11,19 +11,16 @@ header{min-height:var(--header-height);flex-shrink:0;display:flex;flex-direction
 h1{margin:0;width:100%;color:var(--gold);font-size:var(--title-size);text-align:center;overflow-wrap:anywhere;line-height:1.2}
 #caption{color:var(--muted);text-align:center}
 header .close{position:absolute;right:var(--close-inset-x);top:50%;transform:translateY(-50%);margin-top:var(--close-inset-y);width:var(--close-size);height:var(--close-size);z-index:1}
-#workspace{display:flex;gap:var(--gap);flex:1;min-height:0}
-#dice{width:var(--dice-size);flex-shrink:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--gap)}
-#dice button{width:var(--dice-size);max-width:100%;height:var(--dice-size);padding:0;flex-shrink:0;position:relative}
-#dice img{width:100%;height:100%;object-fit:contain}
-.dice-label{position:absolute;inset:0;display:grid;place-items:center;color:var(--blue);font-size:var(--dice-label-size);font-weight:bold;pointer-events:none}
-#dice button.active{background:var(--active)}
-#dice button:hover{filter:brightness(1.15)}
+#workspace{display:flex;flex:1;min-height:0;padding-top:var(--info-inset-y)}
 main{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--section-gap)}
-#metadata{flex-shrink:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);overflow-wrap:anywhere}
+#metadata{flex-shrink:0;display:flex;flex-direction:column;gap:var(--gap);overflow-wrap:anywhere}
+#weapon-info{display:flex;flex-direction:column;gap:var(--gap)}
+.info-line{display:flex;flex-wrap:wrap;gap:var(--gap) var(--info-column-gap)}
 .info-pair{display:flex;gap:var(--gap);min-width:0;align-items:baseline}
-.info-pair .label{flex-shrink:0;min-width:var(--info-label-width)}
+.info-pair .label{flex-shrink:0}
 .info-value{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.info-wide{grid-column:1/-1}
+.info-wide{display:block}
+.info-wide .label{margin-right:var(--gap)}
 #components{flex:1 1 var(--attack-list-height);min-height:var(--row-height);max-height:var(--attack-list-height);overflow-y:auto;overflow-x:hidden;scroll-padding:var(--row-padding)}
 .component{display:grid;grid-template-columns:var(--check-size) minmax(var(--name-width),1fr) var(--icon-size) var(--number-width) var(--icon-size) calc(var(--number-width) + var(--check-size)) auto var(--number-width) var(--icon-size);align-items:center;gap:var(--gap);padding:var(--row-padding);min-height:var(--row-height);background:var(--row-background);margin-bottom:var(--gap)}
 .component:last-child{margin-bottom:0}
@@ -50,17 +47,20 @@ select option{background:var(--background-color);color:var(--text)}
 .name{width:100%}
 .button{background:var(--asset-button) center/100% 100% no-repeat;padding:var(--button-padding);font-weight:bold;min-height:var(--footer-height)}
 .line{display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;flex-shrink:0}
-#component-toolbar{justify-content:space-between}
 #elements{display:flex;gap:var(--gap);min-width:0;overflow-wrap:anywhere}
+#elementValue{min-width:0}
+#add-row{column-gap:var(--section-gap);justify-content:space-between}
+#global{flex-wrap:nowrap}
+#add{flex-shrink:0}
 .label{color:var(--gold)}
-#modes{margin-left:auto;display:flex;gap:var(--gap)}
+#modes{display:flex;gap:var(--gap);flex-shrink:0}
 #modes label{display:flex;gap:var(--gap);align-items:center;cursor:pointer;color:var(--gold)}
 #modes label:has(:checked){color:var(--blue)}
 #outputs{display:flex;flex-direction:column;gap:var(--section-gap);flex-shrink:0}
 .field{display:flex;flex-direction:column;gap:var(--header-gap);min-width:0}
 footer{display:flex;justify-content:center;gap:var(--gap);flex-shrink:0;flex-wrap:wrap}
 #error{color:var(--error);max-height:var(--row-height);overflow:auto;flex-shrink:0}
-body.editor #dice,body.editor #metadata,body.editor #component-toolbar,body.editor #caption{display:none}
+body.editor #metadata,body.editor #modes,body.editor #caption{display:none}
 body.editor main{overflow:hidden}
 body.editor #components{flex:1;max-height:none}
 body.editor #add-row{justify-content:flex-start}
@@ -71,13 +71,10 @@ body.editor #add-row{justify-content:flex-start}
 <body>
 <header><div id="caption" hidden>Schadenskomponenten bearbeiten</div><h1 id="title">Attacke</h1><button class="icon close" title="Schließen" aria-label="Schließen"></button></header>
 <div id="workspace">
-<aside id="dice" aria-label="Wuerfeltyp"></aside>
 <main>
-<div id="metadata"></div>
-<div class="line" id="component-toolbar"><div id="elements"><span class="label">Elemente</span><span id="elementValue"></span></div></div>
+<div id="metadata"><div id="weapon-info"></div><div id="elements"><span class="label">Elemente:</span><span id="elementValue"></span></div></div>
 <div id="components"></div>
-<div class="line" id="add-row"><button id="add" class="button">+ Schadensart hinzufügen</button></div>
-<div class="line" id="global"><label for="bonus" class="label">Globaler Bonus/Malus</label><input id="bonus" type="number" step="1" value="0"><div id="modes"><label><input type="checkbox" class="check" id="normal" checked>Normal</label><label><input type="checkbox" class="check" id="emote">Emote</label></div></div>
+<div class="line" id="add-row"><div class="line" id="global"><label for="bonus" class="label">Globaler Bonus/Malus</label><input id="bonus" type="number" step="1" value="0"></div><button id="add" class="button">+ Schadensart hinzufügen</button><div id="modes"><label><input type="checkbox" class="check" id="normal" checked>Normal</label><label><input type="checkbox" class="check" id="emote">Emote</label></div></div>
 <div id="outputs">
 <label class="field"><span class="label">Roll20-Befehl</span><input id="normalOutput" class="command" readonly></label>
 <label class="field"><span class="label">Flavor Text</span><input id="flavor" class="command" title="{weapon}, {damage}, {physical}, {elemental}, {extra}, {element}, {bonus}, {component:ID}"></label>
@@ -88,7 +85,6 @@ body.editor #add-row{justify-content:flex-start}
 <footer><button class="button" id="save" hidden>Speichern</button><button class="button" id="copy">Kopieren</button><button class="button" id="browser">Kopieren &amp; Browser öffnen</button><button class="button" id="cancel">Schließen</button></footer>
 <script>
 'use strict';
-const diceImages = /*DICE_IMAGES*/{};
 const $ = id => document.getElementById(id);
 let bridge, state, active = null, revision = 0;
 let savedComponents = '';
@@ -138,7 +134,9 @@ function fitEditor(){
   });
 }
 function renderMetadata(w){
-  $('metadata').replaceChildren();
+  const info=$('weapon-info');info.replaceChildren();
+  const basic=node('div',{className:'info-line'}),types=node('div',{className:'info-line'});
+  info.append(basic,types);
   const durability=w.durability||w.max_durability?[w.durability||'-',w.max_durability||'-'].join(' / '):'-';
   for(const [label,value,wide] of [
     ['Waffentyp',w.weapon_type],['PL',w.pl],['Haltbarkeit',durability],
@@ -149,14 +147,13 @@ function renderMetadata(w){
     const pair=node('div',{className:'info-pair'+(wide?' info-wide':'')});
     pair.append(node('span',{textContent:label+':',className:'label'}),
       node('span',{textContent:value||'-',className:'info-value'}));
-    $('metadata').append(pair);
+    (wide?info:['Waffentyp','PL','Haltbarkeit'].includes(label)?basic:types).append(pair);
   }
+  types.hidden=!types.childElementCount;
 }
 function selectActive(id){
   active=id;
   document.querySelectorAll('.component').forEach(n=>n.classList.toggle('active',n.dataset.id===id));
-  const component=state.components.find(c=>c.id===id);
-  document.querySelectorAll('#dice button').forEach(n=>n.classList.toggle('active',!!component && Number(n.dataset.sides)===component.dice_sides));
 }
 function renderRows(){
   resetDeleteConfirmation();
@@ -206,14 +203,6 @@ function renderRows(){
   selectActive(active);
   fitEditor();
 }
-function renderDice(){
-  for(const entry of state.dice){
-    const button=node('button',{title:entry.label,ariaLabel:entry.label});button.dataset.sides=entry.sides;
-    button.append(node('img',{src:diceImages[String(entry.sides)],alt:''}),node('span',{className:'dice-label',textContent:entry.label}));
-    button.onclick=()=>{const c=state.components.find(c=>c.id===active);if(!c)return;c.dice_sides=entry.sides;delete c.import_error;renderRows();preview()};
-    $('dice').append(button);
-  }
-}
 function receive(raw){
   const message=JSON.parse(raw);
   if(message.kind==='init'){
@@ -228,7 +217,7 @@ function receive(raw){
     $('outputs').hidden=state.editor;$('global').hidden=state.editor;$('elements').hidden=state.editor;
     $('copy').hidden=state.editor;$('browser').hidden=state.editor;$('save').hidden=!state.can_save;
     $('cancel').textContent=state.editor?'Abbrechen':'Schließen';
-    renderRows();if(!state.editor)renderDice();preview();return;
+    renderRows();preview();return;
   }
   if(message.kind==='components' || message.kind==='saved'){
     state.components=message.components;savedComponents=JSON.stringify(state.components);

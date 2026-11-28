@@ -64,12 +64,12 @@
       "error": "#ff9b8c", "font-size": "13px", "title-size": "22px",
       "command-size": "17px", "padding": "24px", "gap": "6px",
       "header-height": "38px", "footer-height": "40px", "row-height": "40px",
-      "icon-size": "32px", "check-size": "20px", "dice-size": "64px",
+      "icon-size": "32px", "check-size": "20px",
       "number-width": "50px", "name-width": "110px", "frame-width": "5px",
       "frame-slice": "24", "row-padding": "4px", "field-padding": "5px 8px",
       "button-padding": "5px 16px", "font-family": "Segoe UI, sans-serif",
-      "field-height": "36px", "section-gap": "8px", "attack-list-height": "168px",
-      "header-gap": "4px", "info-label-width": "70px", "dice-label-size": "21px",
+      "field-height": "36px", "section-gap": "8px", "attack-list-height": "260px",
+      "header-gap": "4px", "info-inset-y": "12px", "info-column-gap": "24px",
       "header-offset-y": "-12px", "close-inset-x": "-8px", "close-inset-y": "0px", "close-size": "26px"
     }
   }

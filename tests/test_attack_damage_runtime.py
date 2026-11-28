@@ -258,6 +258,49 @@ class AttackDamageRuntimeTests(unittest.TestCase):
         self.assertIn("inzwischen", js(dialog, "$('error').textContent"))
         self.assertFalse(Path(self.path).exists())
 
+    def test_compact_layout_with_long_weapon_information(self):
+        self.row["name"] = "Klinge der vergessenen Wanderer und Bewahrer des alten Grenzlandes"
+        self.row["attributes"] = (
+            "Eine lange Sonderfertigkeit mit frei benannten Effekten und weiteren Hinweisen. "
+            "Dieser Attributtext muss vollstaendig umbrechen und darf weder den Header "
+            "noch die Schadenskomponenten oder die Roll20-Ausgaben ueberlagern."
+        )
+        dialog = self.open()
+        self.assertFalse(js(dialog, "!!document.querySelector('#dice')"))
+        for count in (2, 4, 6):
+            js(dialog, "state.components=" + json.dumps([
+                {"id": str(index), "name": "Schadensart " + str(index), "dice_count": 1,
+                 "dice_sides": 6, "bonus": 0, "enabled": True}
+                for index in range(count)
+            ]) + ";renderRows();preview()")
+            for width, height in ((940, 660), (752, 600), (640, 600)):
+                with self.subTest(components=count, width=width, height=height):
+                    dialog.resize(width, height)
+                    pump()
+                    metrics = json.loads(js(dialog, "JSON.stringify((()=>{"
+                        "const r=s=>document.querySelector(s).getBoundingClientRect();"
+                        "const h=r('header'),meta=r('#metadata'),list=r('#components'),"
+                        "g=r('#global'),add=r('#add'),m=r('#modes');"
+                        "const within=n=>{const b=n.getBoundingClientRect();return b.left>=0&&b.top>=0&&"
+                        "b.right<=innerWidth&&b.bottom<=innerHeight};"
+                        "return {header:meta.top>=h.bottom,information:list.top>=meta.bottom,"
+                        "left:Math.abs(list.left-meta.left)<1,"
+                        "controls:[...document.querySelectorAll('.component input,.component select,.component button')]."
+                        "every(n=>{const b=n.getBoundingClientRect();return b.left>=list.left&&b.right<=list.right}),"
+                        "toolbar:within($('add'))&&within($('bonus'))&&within($('modes')),"
+                        "separate:g.right<=add.left&&add.right<=m.left,"
+                        "sameRow:Math.abs(g.y+g.height/2-add.y-add.height/2)<1&&Math.abs(m.y+m.height/2-add.y-add.height/2)<1,"
+                        "outputs:[...document.querySelectorAll('#outputs input,footer button')].filter(n=>!n.hidden).every(within),"
+                        "mainOverflow:document.querySelector('main').scrollHeight>document.querySelector('main').clientHeight,"
+                        "dropdowns:document.querySelectorAll('.component select').length,"
+                        "title:within($('title')),close:within(document.querySelector('header .close'))}})())"))
+                    for key in ("header", "information", "left", "controls", "toolbar", "separate", "sameRow", "outputs", "title", "close"):
+                        self.assertTrue(metrics[key], (key, metrics))
+                    self.assertFalse(metrics["mainOverflow"], metrics)
+                    self.assertEqual(metrics["dropdowns"], count)
+                    if width == 752:
+                        dialog.web.grab().save(str(Path(tempfile.gettempdir()) / f"attack-compact-{count}.png"))
+
 
 if __name__ == "__main__":
     unittest.main()

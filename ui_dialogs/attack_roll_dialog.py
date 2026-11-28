@@ -3,8 +3,8 @@ import json
 import re
 from copy import deepcopy
 
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QObject, QPoint, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QPolygon
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QObject, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QApplication, QDialog
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -27,32 +27,6 @@ def _asset_path(window, name):
         return ui_icon_path(name)
     primary = window.theme_asset_base_path / name
     return primary if primary.exists() else window.assets_dir / "themes" / "diablo" / "ui" / name
-
-
-def _dice_data_url(style):
-    # Preserve the existing attack selector's faceted dice visual in WebEngine.
-    width = height = 64
-    pixmap = QPixmap(width, height)
-    pixmap.fill(Qt.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.Antialiasing, True)
-    edge = QColor(style["gold"])
-    outline = QPolygon([QPoint(32, 7), QPoint(57, 20), QPoint(52, 44),
-                        QPoint(32, 57), QPoint(11, 44), QPoint(7, 20)])
-    gradient = QLinearGradient(0, 7, 0, 57)
-    gradient.setColorAt(0, QColor(80, 68, 50, 235))
-    gradient.setColorAt(.45, QColor(24, 22, 21, 235))
-    gradient.setColorAt(1, QColor(8, 7, 7, 245))
-    painter.setBrush(gradient)
-    painter.setPen(QPen(edge, 2))
-    painter.drawPolygon(outline)
-    painter.setPen(QPen(QColor(198, 161, 92, 150), 1))
-    for a, b in [((32, 7), (32, 57)), ((7, 20), (57, 20)),
-                 ((7, 20), (32, 57)), ((57, 20), (32, 57)),
-                 ((11, 44), (52, 44)), ((7, 20), (32, 32)), ((57, 20), (32, 32))]:
-        painter.drawLine(QPoint(*a), QPoint(*b))
-    painter.end()
-    return _pixmap_data_url(pixmap)
 
 
 def _pixmap_data_url(pixmap):
@@ -224,11 +198,8 @@ def _open_damage_dialog(window, weapon_data, save_callback=None, editor_callback
                if name.startswith(("icons/", "ui_elements/icons/"))
                else QUrl.fromLocalFile(str(path.resolve())).toString(QUrl.FullyEncoded))
         css.append(f'--asset-{key}:url("{url}");')
-    dice_image = _dice_data_url(ui["style"])
-    dice_images = {str(entry["sides"]): dice_image for entry in config["dice"]}
     source = window.assets_dir / "ui_elements" / "attack_roll.html"
     html = source.read_text(encoding="utf-8").replace("/*CONFIG_STYLE*/", "".join(css))
-    html = html.replace("/*DICE_IMAGES*/{}", json.dumps(dice_images))
     dialog.web.setHtml(html, QUrl.fromLocalFile(str(source.resolve())))
     anchor = (parent_dialog or window).frameGeometry().center()
     dialog.move(anchor.x() - dialog.width() // 2, anchor.y() - dialog.height() // 2)
